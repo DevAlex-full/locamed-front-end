@@ -1,20 +1,17 @@
 import { Link } from 'react-router-dom';
-import { 
-  ArrowRight, 
-  Bed, 
-  ShieldCheck, 
-  Zap, 
-  Calendar, 
-  Users, 
-  CreditCard, 
-  Truck, 
-  FileText, 
-  Handshake, 
+import type { LucideIcon } from 'lucide-react';
+import {
+  ArrowRight,
+  Bed,
+  ShieldCheck,
+  Calendar,
+  Users,
+  CreditCard,
+  Truck,
+  FileText,
+  Handshake,
   Percent,
-  CheckCircle2,
-  ChevronRight,
-  Lock,
-  Activity
+  CheckCircle2
 } from 'lucide-react';
 
 function SectionHeading({ title, subtitle, alignment = 'center' }: { title: string, subtitle: string, alignment?: 'center' | 'left' }) {
@@ -30,7 +27,7 @@ function SectionHeading({ title, subtitle, alignment = 'center' }: { title: stri
   );
 }
 
-function FeatureCard({ icon: Icon, title, description }: { icon: any, title: string, description: string }) {
+function FeatureCard({ icon: Icon, title, description }: { icon: LucideIcon, title: string, description: string }) {
   return (
     <div className="group relative p-8 bg-brand-surface border border-input hover:border-primary/50 transition-all duration-500 rounded-sm shadow-premium-sm hover:shadow-premium-md">
       <div className="mb-6 inline-flex items-center justify-center h-12 w-12 rounded-sm bg-brand-navy text-brand-surface transition-transform group-hover:scale-110 duration-300">
