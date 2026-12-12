@@ -20,8 +20,8 @@ export function TableHeader({ children }: { children: ReactNode }) {
   return <thead className="bg-slate-50/50 border-b border-slate-200">{children}</thead>;
 }
 
-export function TableRow({ children, className }: { children: ReactNode; className?: string }) {
-  return <tr className={cn('border-b border-slate-100 last:border-0 transition-colors hover:bg-slate-50/50', className)}>{children}</tr>;
+export function TableRow({ children, className, ...props }: React.HTMLAttributes<HTMLTableRowElement>) {
+  return <tr className={cn('border-b border-slate-100 last:border-0 transition-colors hover:bg-slate-50/50', className)} {...props}>{children}</tr>;
 }
 
 export function TableHead({ className, ...props }: React.ThHTMLAttributes<HTMLTableHeaderCellElement>) {

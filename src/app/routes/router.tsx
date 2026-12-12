@@ -22,6 +22,7 @@ const ContractsPage = lazy(() => import('@/modules/contracts/pages/ContractsPage
 const ChairBlocksPage = lazy(() => import('@/modules/chair_blocks/pages/ChairBlocksPage').then(m => ({ default: m.ChairBlocksPage })));
 const ReportsPage = lazy(() => import('@/modules/reports/pages/ReportsPage').then(m => ({ default: m.ReportsPage })));
 const UsersPage = lazy(() => import('@/modules/users/pages/UsersPage').then(m => ({ default: m.UsersPage })));
+const AuditPage = lazy(() => import('@/modules/audit/pages/AuditPage').then(m => ({ default: m.AuditPage })));
 const SettingsPage = lazy(() => import('@/modules/company/pages/SettingsPage').then(m => ({ default: m.SettingsPage })));
 
 function lazyPage(node: ReactNode) {
@@ -71,6 +72,7 @@ export const router = createBrowserRouter([
           { path: '/contracts', element: lazyPage(<ContractsPage />) },
           { path: '/reports', element: lazyPage(<ReportsPage />) },
           { path: '/users', element: lazyPage(<UsersPage />) },
+          { path: '/audit', element: lazyPage(<AuditPage />) },
           { path: '/settings', element: lazyPage(<SettingsPage />) },
         ],
       },

@@ -128,7 +128,6 @@ export const navGroups: NavGroup[] = [
         path:         '/audit',
         icon:         ClipboardList,
         allowedRoles: [UserRoles.ADMIN, UserRoles.SUPER_ADMIN],
-        disabled:     true,
       },
       {
         label:        'Configuracoes',
