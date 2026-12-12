@@ -121,8 +121,7 @@ export const navGroups: NavGroup[] = [
         label:        'Relatorios',
         path:         '/reports',
         icon:         BarChart3,
-        allowedRoles: [UserRoles.ADMIN, UserRoles.SUPER_ADMIN],
-        disabled:     true,
+        allowedRoles: [UserRoles.ADMIN, UserRoles.SUPER_ADMIN, UserRoles.OPERATOR],
       },
       {
         label:        'Auditoria',
