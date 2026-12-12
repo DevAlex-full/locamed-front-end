@@ -1,20 +1,44 @@
-import { api } from '@/shared/api/client';
-import { CreatePartnerData, UpdatePartnerData } from '../types';
+import { api } from '@/shared/api/client'
+import type { ApiSuccess, PaginatedResponse } from '@/shared/types'
+import {
+  type CreatePartnerData,
+  type Partner,
+  type PartnerFilters,
+  type UpdatePartnerData,
+} from '../types'
 
-export const partnerApi = {
-  async list(params: { page?: number; limit?: number; active?: boolean }) {
-    const { data } = await api.get('/partners', { params });
-    return data;
-  },
-  async create(data: CreatePartnerData) {
-    const { data: response } = await api.post('/partners', data);
-    return response;
-  },
-  async update(id: string, data: UpdatePartnerData) {
-    const { data: response } = await api.patch(`/partners/${id}`, data);
-    return response;
-  },
-  async delete(id: string) {
-    await api.delete(`/partners/${id}`);
-  }
-};
+// =============================================================================
+// Partners API — Funcoes tipadas para o backend /partners
+// =============================================================================
+
+export async function getPartners(
+  filters: PartnerFilters = {},
+): Promise<PaginatedResponse<Partner>> {
+  const params = new URLSearchParams()
+  if (filters.active !== undefined) params.set('active', String(filters.active))
+  if (filters.type) params.set('type', filters.type)
+  if (filters.page) params.set('page', String(filters.page))
+  if (filters.limit) params.set('limit', String(filters.limit))
+
+  const { data } = await api.get<PaginatedResponse<Partner>>(
+    `/partners?${params.toString()}`,
+  )
+  return data
+}
+
+export async function createPartner(payload: CreatePartnerData): Promise<Partner> {
+  const { data } = await api.post<ApiSuccess<Partner>>('/partners', payload)
+  return data.data
+}
+
+export async function updatePartner(
+  id: string,
+  payload: UpdatePartnerData,
+): Promise<Partner> {
+  const { data } = await api.patch<ApiSuccess<Partner>>(`/partners/${id}`, payload)
+  return data.data
+}
+
+export async function deletePartner(id: string): Promise<void> {
+  await api.delete(`/partners/${id}`)
+}

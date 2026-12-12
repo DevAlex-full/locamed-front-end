@@ -1,9 +1,14 @@
 import React, { useState, useEffect } from 'react'
-import { 
+import {
   Plus, Search, Clock, ChevronLeft, ChevronRight, Loader2, X
 } from 'lucide-react'
 import { useFinancial } from '../hooks/useFinancial'
-import { type FinancialTransactionFilters } from '../types'
+import {
+  type FinancialTransaction,
+  type FinancialTransactionFilters,
+  type TransactionStatus,
+  type TransactionType,
+} from '../types'
 import { toast } from 'sonner'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
@@ -11,6 +16,7 @@ import { z } from 'zod'
 import { format } from 'date-fns'
 import * as Dialog from '@radix-ui/react-dialog'
 import { cn } from '@/lib/utils'
+import { getApiErrorMessage } from '@/shared/api/client'
 import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
 import { Card, CardContent } from '@/components/ui/Card'
@@ -20,24 +26,36 @@ import { Badge } from '@/components/ui/Badge'
 // =============================================================================
 // FinancialPage — Módulo Financeiro (Luxury Medical SaaS Edition)
 // =============================================================================
+//
+// O valor segue o contrato do backend: string decimal com ate 2 casas
+// ("250.00"). O `paid_at` e definido pelo servidor, por isso a acao de
+// pagamento envia apenas o novo status.
+// =============================================================================
+
+const MONEY_PATTERN = /^\d+(\.\d{1,2})?$/
 
 const transactionSchema = z.object({
-  reservationId: z.string().min(1, 'Reserva é obrigatória'),
+  reservationId: z.string().uuid('Informe o UUID da reserva'),
   type: z.enum(['charge', 'refund', 'commission_payment']),
-  amount: z.coerce.number().positive('Valor deve ser positivo'),
-  paymentMethod: z.string().optional(),
+  amount: z
+    .string()
+    .min(1, 'Valor é obrigatório')
+    .regex(MONEY_PATTERN, 'Informe um valor decimal, ex.: 250.00'),
+  paymentMethod: z.string().max(50).optional(),
   dueDate: z.string().min(1, 'Data de vencimento é obrigatória'),
-  description: z.string().min(3, 'Descrição muito curta'),
+  description: z.string().min(3, 'Descrição muito curta').max(500),
 })
 
 type TransactionFormValues = z.infer<typeof transactionSchema>
 
-function formatCurrency(value: number | string | null | undefined): string {
+function formatCurrency(value: string | null | undefined): string {
   if (value === null || value === undefined) return '—'
+  const parsed = Number.parseFloat(value)
+  if (Number.isNaN(parsed)) return '—'
   return new Intl.NumberFormat('pt-BR', {
     style: 'currency',
     currency: 'BRL',
-  }).format(typeof value === 'string' ? parseFloat(value) : value)
+  }).format(parsed)
 }
 
 function FieldGroup({ label, error, children }: { label: string; error?: string; children: React.ReactNode }) {
@@ -53,7 +71,7 @@ function FieldGroup({ label, error, children }: { label: string; error?: string;
 function TransactionModal({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { createMutation } = useFinancial()
   const [serverError, setServerError] = useState<string | null>(null)
-  
+
   const form = useForm<TransactionFormValues>({
     resolver: zodResolver(transactionSchema),
     defaultValues: {
@@ -79,12 +97,19 @@ function TransactionModal({ open, onClose }: { open: boolean; onClose: () => voi
   const onSubmit = async (values: TransactionFormValues) => {
     setServerError(null)
     try {
-      await createMutation.mutateAsync(values)
+      await createMutation.mutateAsync({
+        reservationId: values.reservationId,
+        type: values.type,
+        amount: values.amount,
+        ...(values.paymentMethod ? { paymentMethod: values.paymentMethod } : {}),
+        dueDate: values.dueDate,
+        description: values.description,
+      })
       toast.success('Transação criada com sucesso')
       form.reset()
       onClose()
-    } catch (err: any) {
-      setServerError(err?.message || 'Erro ao criar transação')
+    } catch (err) {
+      setServerError(getApiErrorMessage(err))
     }
   }
 
@@ -116,8 +141,8 @@ function TransactionModal({ open, onClose }: { open: boolean; onClose: () => voi
                   <Input {...form.register('reservationId')} placeholder="UUID da Reserva" />
                 </FieldGroup>
                 <FieldGroup label="Tipo de Operação *">
-                  <select 
-                    {...form.register('type')} 
+                  <select
+                    {...form.register('type')}
                     className="w-full rounded-md border border-slate-200 px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-brand-blue/20"
                   >
                     <option value="charge">Cobrança (Charge)</option>
@@ -132,21 +157,21 @@ function TransactionModal({ open, onClose }: { open: boolean; onClose: () => voi
               <p className="text-[11px] font-bold uppercase tracking-widest text-slate-400 border-b pb-2">Valores e Datas</p>
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                 <FieldGroup label="Valor *" error={form.formState.errors.amount?.message}>
-                  <Input {...form.register('amount')} type="number" step="0.01" placeholder="0,00" />
+                  <Input {...form.register('amount')} inputMode="decimal" placeholder="250.00" />
                 </FieldGroup>
                 <FieldGroup label="Vencimento *" error={form.formState.errors.dueDate?.message}>
                   <Input {...form.register('dueDate')} type="date" />
                 </FieldGroup>
-                <FieldGroup label="Método de Pagamento">
+                <FieldGroup label="Método de Pagamento" error={form.formState.errors.paymentMethod?.message}>
                   <Input {...form.register('paymentMethod')} placeholder="PIX, Cartão, etc" />
                 </FieldGroup>
               </div>
             </div>
 
             <FieldGroup label="Descrição *" error={form.formState.errors.description?.message}>
-              <textarea 
-                {...form.register('description')} 
-                rows={3} 
+              <textarea
+                {...form.register('description')}
+                rows={3}
                 className="w-full rounded-md border border-slate-200 px-3 py-2 text-sm bg-white resize-none focus:outline-none focus:ring-2 focus:ring-brand-blue/20"
                 placeholder="Detalhes da transação..."
               />
@@ -175,35 +200,39 @@ export function FinancialPage() {
   const [isModalOpen, setIsModalOpen] = useState(false)
   const limit = 20
 
-  const { data, isLoading } = useList(filters, page, limit)
+  const { data, isLoading, isError } = useList(filters, page, limit)
+  const transactions = data?.data ?? []
+  const meta = data?.meta
 
   const handleMarkAsPaid = async (id: string) => {
     try {
-      await updateStatusMutation.mutateAsync({ 
-        id, 
-        status: 'paid', 
-        paidAt: new Date().toISOString() 
-      })
+      await updateStatusMutation.mutateAsync({ id, status: 'paid' })
       toast.success('Transação marcada como paga')
     } catch (err) {
-      toast.error('Erro ao atualizar status')
+      toast.error(getApiErrorMessage(err))
     }
   }
 
-  const getStatusBadge = (status: string) => {
-    const config: Record<string, { color: string; label: string }> = {
+  const getStatusBadge = (status: TransactionStatus) => {
+    const config: Record<TransactionStatus, { color: string; label: string }> = {
       paid: { color: 'text-green-700 bg-green-50 border-green-200', label: 'Pago' },
       pending: { color: 'text-amber-700 bg-amber-50 border-amber-200', label: 'Pendente' },
+      processing: { color: 'text-blue-700 bg-blue-50 border-blue-200', label: 'Processando' },
       failed: { color: 'text-destructive bg-red-50 border-red-200', label: 'Falhou' },
       refunded: { color: 'text-blue-700 bg-blue-50 border-blue-200', label: 'Reembolsado' },
       cancelled: { color: 'text-slate-600 bg-slate-50 border-slate-200', label: 'Cancelado' },
     }
-    const { color, label } = config[status] || { color: 'text-slate-600 bg-slate-50 border-slate-200', label: status }
+    const { color, label } = config[status]
     return (
       <Badge variant="outline" className={cn('rounded-sm font-medium', color)}>
         {label}
       </Badge>
     )
+  }
+
+  const resetFilters = (patch: Partial<FinancialTransactionFilters>) => {
+    setFilters(patch)
+    setPage(1)
   }
 
   return (
@@ -222,23 +251,31 @@ export function FinancialPage() {
         <div className="flex flex-wrap gap-4 w-full justify-start">
           <div className="space-y-1">
             <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Status</span>
-            <select 
+            <select
               className="block w-40 rounded-md border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-brand-blue/20"
-              onChange={(e) => setFilters(f => ({ ...f, status: e.target.value as any || undefined, page: 1 }))}
+              onChange={(e) => {
+                const value = e.target.value
+                resetFilters({ ...filters, status: value ? (value as TransactionStatus) : undefined })
+              }}
               value={filters.status || ''}
             >
               <option value="">Todos</option>
               <option value="pending">Pendente</option>
+              <option value="processing">Processando</option>
               <option value="paid">Pago</option>
               <option value="failed">Falhou</option>
               <option value="refunded">Reembolsado</option>
+              <option value="cancelled">Cancelado</option>
             </select>
           </div>
           <div className="space-y-1">
             <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Tipo</span>
-            <select 
+            <select
               className="block w-40 rounded-md border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-brand-blue/20"
-              onChange={(e) => setFilters(f => ({ ...f, type: e.target.value as any || undefined, page: 1 }))}
+              onChange={(e) => {
+                const value = e.target.value
+                resetFilters({ ...filters, type: value ? (value as TransactionType) : undefined })
+              }}
               value={filters.type || ''}
             >
               <option value="">Todos</option>
@@ -251,11 +288,11 @@ export function FinancialPage() {
             <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Reserva ID</span>
             <div className="relative">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
-              <Input 
-                placeholder="Buscar por ID da reserva..." 
+              <Input
+                placeholder="Buscar por ID da reserva..."
                 className="pl-9"
                 value={filters.reservationId || ''}
-                onChange={(e) => setFilters(f => ({ ...f, reservationId: e.target.value, page: 1 }))}
+                onChange={(e) => resetFilters({ ...filters, reservationId: e.target.value || undefined })}
               />
             </div>
           </div>
@@ -284,7 +321,14 @@ export function FinancialPage() {
                   </TableCell>
                 </TableRow>
               )}
-              {!isLoading && data?.data?.length === 0 && (
+              {!isLoading && isError && (
+                <TableRow>
+                  <TableCell colSpan={6} className="text-center py-20 text-destructive">
+                    Erro ao carregar transações.
+                  </TableCell>
+                </TableRow>
+              )}
+              {!isLoading && !isError && transactions.length === 0 && (
                 <TableRow>
                   <TableCell colSpan={6} className="text-center py-20">
                     <Clock className="h-10 w-10 text-slate-300 mx-auto mb-3" />
@@ -292,7 +336,7 @@ export function FinancialPage() {
                   </TableCell>
                 </TableRow>
               )}
-              {!isLoading && data?.data?.map((tx: any) => (
+              {!isLoading && !isError && transactions.map((tx: FinancialTransaction) => (
                 <TableRow key={tx.id}>
                   <TableCell className="font-mono text-xs text-slate-600">{tx.reservation_id}</TableCell>
                   <TableCell className="capitalize text-slate-600">{tx.type.replace('_', ' ')}</TableCell>
@@ -301,10 +345,10 @@ export function FinancialPage() {
                   <TableCell>{getStatusBadge(tx.status)}</TableCell>
                   <TableCell className="text-right">
                     {tx.status === 'pending' && (
-                      <Button 
-                        variant="ghost" 
-                        size="sm" 
-                        onClick={() => handleMarkAsPaid(tx.id)}
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => void handleMarkAsPaid(tx.id)}
                         disabled={updateStatusMutation.isPending}
                         className="h-8 px-3 text-xs font-medium hover:text-green-600 hover:bg-green-50"
                       >
@@ -319,24 +363,24 @@ export function FinancialPage() {
         </CardContent>
       </Card>
 
-      {data?.totalPages && data.totalPages > 1 && (
+      {meta && meta.totalPages > 1 && (
         <div className="flex items-center justify-between text-xs font-medium text-slate-500 px-2">
-          <span>Página {page} de {data.totalPages} ({data.total} registros)</span>
+          <span>Página {page} de {meta.totalPages} ({meta.total} registros)</span>
           <div className="flex items-center gap-2">
-            <Button 
-              variant="ghost" 
-              size="sm" 
-              onClick={() => setPage(p => Math.max(1, p - 1))} 
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => setPage(p => Math.max(1, p - 1))}
               disabled={page <= 1}
               className="h-8 px-2"
             >
               <ChevronLeft className="h-4 w-4" />
             </Button>
-            <Button 
-              variant="ghost" 
-              size="sm" 
-              onClick={() => setPage(p => Math.min(data.totalPages, p + 1))} 
-              disabled={page >= data.totalPages}
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => setPage(p => Math.min(meta.totalPages, p + 1))}
+              disabled={page >= meta.totalPages}
               className="h-8 px-2"
             >
               <ChevronRight className="h-4 w-4" />

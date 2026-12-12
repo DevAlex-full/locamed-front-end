@@ -1,29 +1,43 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import { financialApi } from '../api/financial'
-import { type FinancialTransactionFilters, type CreateFinancialTransactionData } from '../types'
+import {
+  createFinancialTransaction,
+  getFinancialTransactions,
+  updateFinancialTransactionStatus,
+} from '../api/financial'
+import {
+  type CreateFinancialTransactionData,
+  type FinancialTransactionFilters,
+  type TransactionStatus,
+} from '../types'
+
+export const financialKeys = {
+  all: ['financial-transactions'] as const,
+  list: (filters: FinancialTransactionFilters, page: number, limit: number) =>
+    [...financialKeys.all, filters, page, limit] as const,
+}
 
 export function useFinancial() {
   const queryClient = useQueryClient()
 
   const useList = (filters: FinancialTransactionFilters, page: number, limit: number) => {
     return useQuery({
-      queryKey: ['financial-transactions', filters, page, limit],
-      queryFn: () => financialApi.list(filters, page, limit),
+      queryKey: financialKeys.list(filters, page, limit),
+      queryFn: () => getFinancialTransactions(filters, page, limit),
     })
   }
 
   const createMutation = useMutation({
-    mutationFn: (data: CreateFinancialTransactionData) => financialApi.create(data),
+    mutationFn: (data: CreateFinancialTransactionData) => createFinancialTransaction(data),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['financial-transactions'] })
+      void queryClient.invalidateQueries({ queryKey: financialKeys.all })
     },
   })
 
   const updateStatusMutation = useMutation({
-    mutationFn: ({ id, status, paidAt }: { id: string; status: string; paidAt?: string }) => 
-      financialApi.updateStatus(id, status, paidAt),
+    mutationFn: ({ id, status }: { id: string; status: TransactionStatus }) =>
+      updateFinancialTransactionStatus(id, status),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['financial-transactions'] })
+      void queryClient.invalidateQueries({ queryKey: financialKeys.all })
     },
   })
 

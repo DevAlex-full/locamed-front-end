@@ -1,25 +1,56 @@
-import { useMutation, useQuery } from '@tanstack/react-query';
-import { partnerApi } from '../api/partner';
-import { CreatePartnerData, UpdatePartnerData } from '../types';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import {
+  createPartner,
+  deletePartner,
+  getPartners,
+  updatePartner,
+} from '../api/partner'
+import {
+  type CreatePartnerData,
+  type PartnerFilters,
+  type UpdatePartnerData,
+} from '../types'
+
+export const partnersKeys = {
+  all: ['partners'] as const,
+  list: (filters: PartnerFilters) => [...partnersKeys.all, filters] as const,
+}
 
 export function usePartners() {
-  const useList = (filters: any) => 
+  const queryClient = useQueryClient()
+
+  const useList = (filters: PartnerFilters) =>
     useQuery({
-      queryKey: ['partners', filters],
-      queryFn: () => partnerApi.list(filters),
-    });
+      queryKey: partnersKeys.list(filters),
+      queryFn: () => getPartners(filters),
+    })
 
-  const createPartner = useMutation({
-    mutationFn: (data: CreatePartnerData) => partnerApi.create(data),
-  });
+  const createPartnerMutation = useMutation({
+    mutationFn: (data: CreatePartnerData) => createPartner(data),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: partnersKeys.all })
+    },
+  })
 
-  const updatePartner = useMutation({
-    mutationFn: ({ id, data }: { id: string; data: UpdatePartnerData }) => partnerApi.update(id, data),
-  });
+  const updatePartnerMutation = useMutation({
+    mutationFn: ({ id, data }: { id: string; data: UpdatePartnerData }) =>
+      updatePartner(id, data),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: partnersKeys.all })
+    },
+  })
 
-  const deletePartner = useMutation({
-    mutationFn: (id: string) => partnerApi.delete(id),
-  });
+  const deletePartnerMutation = useMutation({
+    mutationFn: (id: string) => deletePartner(id),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: partnersKeys.all })
+    },
+  })
 
-  return { useList, createPartner, updatePartner, deletePartner };
+  return {
+    useList,
+    createPartner: createPartnerMutation,
+    updatePartner: updatePartnerMutation,
+    deletePartner: deletePartnerMutation,
+  }
 }

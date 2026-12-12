@@ -1,30 +1,53 @@
 import { api } from '@/shared/api/client'
-import { 
-  CreateFinancialTransactionData, 
-  FinancialTransactionFilters 
+import type { ApiSuccess, PaginatedResponse } from '@/shared/types'
+import {
+  type CreateFinancialTransactionData,
+  type FinancialTransaction,
+  type FinancialTransactionFilters,
+  type TransactionStatus,
 } from '../types'
 
-export const financialApi = {
-  async list(filters: FinancialTransactionFilters, page = 1, limit = 20) {
-    const params = { 
-      ...filters, 
-      page, 
-      limit 
-    }
-    const { data } = await api.get(`/financial`, { params })
-    return data
-  },
+// =============================================================================
+// Financial API — Funcoes tipadas para o backend /financial
+// =============================================================================
+//
+// `amount` e enviado como string decimal ("250.00"), nunca como number.
+// A atualizacao de status envia SOMENTE `status`: o backend define `paid_at`
+// no servidor e rejeita corpo com campos extras (schema estrito).
+// =============================================================================
 
-  async create(data: CreateFinancialTransactionData) {
-    const { data: response } = await api.post(`/financial`, data)
-    return response
-  },
+export async function getFinancialTransactions(
+  filters: FinancialTransactionFilters = {},
+  page = 1,
+  limit = 20,
+): Promise<PaginatedResponse<FinancialTransaction>> {
+  const params = new URLSearchParams()
+  if (filters.status) params.set('status', filters.status)
+  if (filters.type) params.set('type', filters.type)
+  if (filters.reservationId) params.set('reservationId', filters.reservationId)
+  params.set('page', String(page))
+  params.set('limit', String(limit))
 
-  async updateStatus(id: string, status: string, paidAt?: string) {
-    const { data: response } = await api.patch(`/financial/${id}/status`, {
-      status,
-      paidAt,
-    })
-    return response
-  },
+  const { data } = await api.get<PaginatedResponse<FinancialTransaction>>(
+    `/financial?${params.toString()}`,
+  )
+  return data
+}
+
+export async function createFinancialTransaction(
+  payload: CreateFinancialTransactionData,
+): Promise<FinancialTransaction> {
+  const { data } = await api.post<ApiSuccess<FinancialTransaction>>('/financial', payload)
+  return data.data
+}
+
+export async function updateFinancialTransactionStatus(
+  id: string,
+  status: TransactionStatus,
+): Promise<FinancialTransaction> {
+  const { data } = await api.patch<ApiSuccess<FinancialTransaction>>(
+    `/financial/${id}/status`,
+    { status },
+  )
+  return data.data
 }

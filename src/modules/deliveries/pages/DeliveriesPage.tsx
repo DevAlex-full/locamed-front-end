@@ -20,6 +20,7 @@ import {
   type DeliveryFilters 
 } from '../hooks/useDeliveries'
 import { useReservations } from '@/modules/reservations/hooks/useReservations'
+import type { DeliveryDto } from '../api/deliveries'
 
 const deliveryFormSchema = z.object({
   reservationId: z.string().uuid('Selecione a reserva'),
@@ -163,7 +164,10 @@ export function DeliveriesPage() {
       <div className="flex gap-2">
         <select 
           value={filters.type ?? ''} 
-          onChange={(e) => setFilters((f: DeliveryFilters) => ({ ...f, type: e.target.value as any || undefined, page: 1 }))}
+          onChange={(e) => {
+            const value = e.target.value
+            setFilters((f: DeliveryFilters) => ({ ...f, type: value ? (value as DeliveryDto['type']) : undefined, page: 1 }))
+          }}
           className="rounded-md border bg-background px-3 py-2 text-sm"
         >
           <option value="">Todos os tipos</option>
