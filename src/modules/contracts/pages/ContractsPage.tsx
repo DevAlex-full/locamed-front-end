@@ -1,18 +1,41 @@
-import { useState } from 'react'
-import { 
-  ChevronLeft, 
-  ChevronRight, 
-  Loader2, 
-  FileText, 
-  Plus, 
-  CheckCircle2, 
-  Clock, 
+import { useRef, useState } from 'react'
+import {
+  ChevronLeft,
+  ChevronRight,
+  Loader2,
+  FileText,
+  Plus,
+  CheckCircle2,
+  Clock,
   ExternalLink,
-  AlertCircle
+  AlertCircle,
+  X,
 } from 'lucide-react'
 import { useContracts, useCreateContract, useSignContract } from '../hooks/useContracts'
 import { type ContractFilters } from '../types'
 import { toast } from 'sonner'
+import { getApiErrorMessage } from '@/shared/api/client'
+import {
+  uploadDocument,
+  validateDocumentFile,
+  documentIdFromPath,
+} from '@/modules/documents/api/documents'
+import { downloadDocument } from '@/modules/documents/api/download'
+import { Button } from '@/components/ui/Button'
+import { Input } from '@/components/ui/Input'
+
+// =============================================================================
+// ContractsPage — Contratos de reserva com upload real de documento
+// =============================================================================
+//
+// Fluxo de criacao:
+//   1. o usuario informa a reserva e escolhe o PDF/imagem do contrato;
+//   2. o arquivo sobe em POST /documents, que devolve o `path`;
+//   3. o contrato e criado em POST /contracts com `storageUrl = path`.
+//
+// Nao existe mais URL mock: o backend valida que o documento existe no bucket
+// da empresa antes de aceitar o contrato.
+// =============================================================================
 
 export default function ContractsPage() {
   const [filters, setFilters] = useState<ContractFilters>({ page: 1 })
@@ -20,11 +43,71 @@ export default function ContractsPage() {
   const limit = 20
 
   const { data, isLoading, isError } = useContracts(filters, page, limit)
-  const { mutate: createContract, isPending: isCreating } = useCreateContract()
+  const { mutateAsync: createContract, isPending: isCreating } = useCreateContract()
   const { mutate: signContract, isPending: isSigning } = useSignContract()
+
+  const [isModalOpen, setIsModalOpen] = useState(false)
+  const [reservationId, setReservationId] = useState('')
+  const [file, setFile] = useState<File | null>(null)
+  const [formError, setFormError] = useState<string | null>(null)
+  const [downloadingId, setDownloadingId] = useState<string | null>(null)
+  const fileInputRef = useRef<HTMLInputElement>(null)
 
   const handlePageChange = (newPage: number) => {
     setFilters(f => ({ ...f, page: newPage }))
+  }
+
+  function openModal() {
+    setReservationId('')
+    setFile(null)
+    setFormError(null)
+    setIsModalOpen(true)
+  }
+
+  async function handleCreate() {
+    setFormError(null)
+    const trimmedReservation = reservationId.trim()
+    if (!trimmedReservation) {
+      setFormError('Informe o UUID da reserva.')
+      return
+    }
+    if (!file) {
+      setFormError('Selecione o arquivo do contrato (PDF, PNG ou JPG).')
+      return
+    }
+    const fileError = validateDocumentFile(file)
+    if (fileError) {
+      setFormError(fileError)
+      return
+    }
+
+    try {
+      const document = await uploadDocument(file)
+      await createContract({
+        reservationId: trimmedReservation,
+        storageUrl:    document.path,
+      })
+      toast.success('Contrato gerado com sucesso')
+      setIsModalOpen(false)
+    } catch (error) {
+      setFormError(getApiErrorMessage(error))
+    }
+  }
+
+  async function handleDownload(storagePath: string) {
+    const documentId = documentIdFromPath(storagePath)
+    if (!documentId) {
+      toast.error('Caminho de documento inválido.')
+      return
+    }
+    setDownloadingId(storagePath)
+    try {
+      await downloadDocument(documentId)
+    } catch (error) {
+      toast.error(getApiErrorMessage(error))
+    } finally {
+      setDownloadingId(null)
+    }
   }
 
   if (isLoading) {
@@ -45,9 +128,9 @@ export default function ContractsPage() {
     )
   }
 
-  const contracts = data?.data || []
-  const total = data?.total || 0
-  const totalPages = Math.ceil(total / limit)
+  const contracts = data?.data ?? []
+  const total = data?.meta.total ?? 0
+  const totalPages = data?.meta.totalPages ?? 1
 
   return (
     <div className="flex h-full flex-col gap-6 p-6">
@@ -56,28 +139,19 @@ export default function ContractsPage() {
           <h1 className="text-2xl font-bold tracking-tight">Contratos</h1>
           <p className="text-muted-foreground">Gerencie a documentação e assinaturas de reservas.</p>
         </div>
-        <button 
-          onClick={() => {
-            const resId = prompt('Insira o UUID da Reserva:')
-            if (resId) {
-              createContract({ reservationId: resId, storageUrl: 'https://storage.locamed.com/mock-contract.pdf' }, {
-                onSuccess: () => toast.success('Contrato gerado com sucesso'),
-                onError: (e: any) => toast.error(e.message)
-              })
-            }
-          }}
-          disabled={isCreating}
+        <button
+          onClick={openModal}
           className="inline-flex items-center gap-2 rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90 disabled:opacity-50"
         >
           <Plus className="h-4 w-4" />
-          {isCreating ? 'Gerando...' : 'Novo Contrato'}
+          Novo Contrato
         </button>
       </div>
 
       <div className="flex flex-col gap-4">
         <div className="flex items-center gap-4">
           <div className="relative flex-1 max-w-sm">
-            <input 
+            <input
               type="text"
               placeholder="Filtrar por Reserva (UUID)..."
               className="w-full rounded-md border bg-background px-3 py-2 text-sm"
@@ -106,7 +180,7 @@ export default function ContractsPage() {
                   </td>
                 </tr>
               ) : (
-                contracts.map((c: any) => (
+                contracts.map((c) => (
                   <tr key={c.id} className="hover:bg-muted/30 transition-colors">
                     <td className="px-4 py-3">
                       <div className="flex items-center gap-2">
@@ -127,34 +201,34 @@ export default function ContractsPage() {
                       )}
                     </td>
                     <td className="px-4 py-3 text-muted-foreground">
-                      {c.signed_at ? new Date(c.signed_at).toLocaleDateString() : '—'}
+                      {c.signed_at ? new Date(c.signed_at).toLocaleDateString('pt-BR') : '—'}
                     </td>
                     <td className="px-4 py-3 text-right">
                       <div className="flex justify-end gap-2">
-                        <a 
-                          href={c.storage_url} 
-                          target="_blank" 
-                          rel="noopener noreferrer"
-                          className="p-2 hover:bg-accent rounded-md text-muted-foreground hover:text-foreground"
-                          title="Visualizar PDF"
+                        <button
+                          onClick={() => { void handleDownload(c.storage_url) }}
+                          disabled={downloadingId === c.storage_url}
+                          className="p-2 hover:bg-accent rounded-md text-muted-foreground hover:text-foreground disabled:opacity-50"
+                          title="Visualizar documento"
                         >
-                          <ExternalLink className="h-4 w-4" />
-                        </a>
+                          {downloadingId === c.storage_url
+                            ? <Loader2 className="h-4 w-4 animate-spin" />
+                            : <ExternalLink className="h-4 w-4" />}
+                        </button>
                         {!c.signed_at && (
-                          <button 
+                          <button
                             onClick={() => {
                               const notes = prompt('Notas da assinatura:');
-                              signContract({ 
-                                id: c.id, 
-                                data: { 
-                                  signedAt: new Date().toISOString(), 
-                                  signedBy: 'Sistema/Cliente', 
-                                  signatureIp: '127.0.0.1', 
-                                  notes: notes || undefined 
-                                } 
+                              signContract({
+                                id: c.id,
+                                data: {
+                                  signedAt: new Date().toISOString(),
+                                  signedBy: 'Sistema/Cliente',
+                                  notes:    notes || undefined,
+                                },
                               }, {
                                 onSuccess: () => toast.success('Contrato assinado com sucesso'),
-                                onError: (e: any) => toast.error(e.message)
+                                onError:   (error) => toast.error(getApiErrorMessage(error)),
                               })
                             }}
                             disabled={isSigning}
@@ -178,16 +252,16 @@ export default function ContractsPage() {
             Mostrando {contracts.length} de {total} contratos
           </p>
           <div className="flex items-center gap-2">
-            <button 
-              onClick={() => handlePageChange(page - 1)} 
+            <button
+              onClick={() => handlePageChange(page - 1)}
               disabled={page <= 1}
               className="p-1.5 rounded-md border bg-background hover:bg-accent disabled:opacity-50"
             >
               <ChevronLeft className="h-4 w-4" />
             </button>
             <span className="text-xs font-medium">Página {page} de {totalPages}</span>
-            <button 
-              onClick={() => handlePageChange(page + 1)} 
+            <button
+              onClick={() => handlePageChange(page + 1)}
               disabled={page >= totalPages}
               className="p-1.5 rounded-md border bg-background hover:bg-accent disabled:opacity-50"
             >
@@ -196,6 +270,84 @@ export default function ContractsPage() {
           </div>
         </div>
       </div>
+
+      {isModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
+          <div className="w-full max-w-md rounded-md border bg-background p-6 shadow-lg space-y-5">
+            <div className="flex items-start justify-between">
+              <div>
+                <h2 className="text-lg font-semibold">Novo Contrato</h2>
+                <p className="text-xs text-muted-foreground">
+                  Envie o documento e vincule à reserva.
+                </p>
+              </div>
+              <button
+                onClick={() => { setIsModalOpen(false) }}
+                className="p-1 rounded-md hover:bg-accent"
+                aria-label="Fechar"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            {formError && (
+              <div className="flex items-start gap-2 rounded-md border border-destructive/30 bg-destructive/5 p-3">
+                <AlertCircle className="h-4 w-4 mt-0.5 shrink-0 text-destructive" />
+                <p className="text-xs text-destructive font-medium">{formError}</p>
+              </div>
+            )}
+
+            <div className="space-y-2">
+              <label className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
+                UUID da Reserva
+              </label>
+              <Input
+                value={reservationId}
+                onChange={(e) => { setReservationId(e.target.value) }}
+                placeholder="00000000-0000-0000-0000-000000000000"
+              />
+            </div>
+
+            <div className="space-y-2">
+              <label className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
+                Documento (PDF, PNG ou JPG, até 5MB)
+              </label>
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept="application/pdf,image/png,image/jpeg"
+                onChange={(e) => { setFile(e.target.files?.[0] ?? null) }}
+                className="w-full text-sm"
+              />
+              {file && (
+                <p className="text-xs text-muted-foreground">
+                  {file.name} · {(file.size / 1024).toFixed(0)} KB
+                </p>
+              )}
+            </div>
+
+            <div className="flex justify-end gap-2">
+              <Button variant="ghost" onClick={() => { setIsModalOpen(false) }} disabled={isCreating}>
+                Cancelar
+              </Button>
+              <Button
+                variant="primary"
+                onClick={() => { void handleCreate() }}
+                disabled={isCreating}
+              >
+                {isCreating ? (
+                  <span className="flex items-center gap-2">
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                    Enviando...
+                  </span>
+                ) : (
+                  'Criar Contrato'
+                )}
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   )
 }
