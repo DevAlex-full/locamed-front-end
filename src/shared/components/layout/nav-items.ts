@@ -13,6 +13,7 @@ import {
   UserCog,
   ClipboardList,
   Ban,
+  Settings,
 } from 'lucide-react'
 import { UserRoles, type UserRole } from '@/shared/types'
 
@@ -115,7 +116,6 @@ export const navGroups: NavGroup[] = [
         path:         '/users',
         icon:         UserCog,
         allowedRoles: [UserRoles.ADMIN, UserRoles.SUPER_ADMIN],
-        disabled:     true,
       },
       {
         label:        'Relatorios',
@@ -129,6 +129,12 @@ export const navGroups: NavGroup[] = [
         icon:         ClipboardList,
         allowedRoles: [UserRoles.ADMIN, UserRoles.SUPER_ADMIN],
         disabled:     true,
+      },
+      {
+        label:        'Configuracoes',
+        path:         '/settings',
+        icon:         Settings,
+        allowedRoles: [UserRoles.ADMIN, UserRoles.SUPER_ADMIN],
       },
     ],
   },
