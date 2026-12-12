@@ -87,7 +87,7 @@ function SidebarContent({ onClose }: SidebarProps) {
                       ) : (
                         <NavLink
                           to={item.path}
-                          end={item.path === '/'}
+                          end={item.path === '/dashboard'}
                           onClick={onClose}
                           className={({ isActive }) =>
                             cn(

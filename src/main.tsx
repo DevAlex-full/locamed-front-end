@@ -1,9 +1,8 @@
 import React from 'react'
 import ReactDOM from 'react-dom/client'
-import { RouterProvider } from 'react-router-dom'
 import { QueryProvider } from '@/app/providers/QueryProvider'
 import { AuthProvider } from '@/app/providers/AuthProvider'
-import { router } from '@/app/routes'
+import { AppRoutes } from '@/app/routes'
 import './index.css'
 
 const rootElement = document.getElementById('root')
@@ -16,7 +15,7 @@ ReactDOM.createRoot(rootElement).render(
   <React.StrictMode>
     <QueryProvider>
       <AuthProvider>
-        <RouterProvider router={router} />
+        <AppRoutes />
       </AuthProvider>
     </QueryProvider>
   </React.StrictMode>,

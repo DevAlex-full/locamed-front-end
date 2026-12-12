@@ -36,7 +36,7 @@ export const navGroups: NavGroup[] = [
     items: [
       {
         label: 'Dashboard',
-        path:  '/',
+        path:  '/dashboard',
         icon:  LayoutDashboard,
       },
       {
@@ -74,12 +74,6 @@ export const navGroups: NavGroup[] = [
         label: 'Clientes',
         path:  '/clients',
         icon:  Users,
-      },
-      {
-        label:    'Entregas',
-        path:     '/deliveries',
-        icon:     Truck,
-        disabled: true,
       },
     ],
   },
