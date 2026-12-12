@@ -1,120 +1,276 @@
-import { Link, useNavigate } from 'react-router-dom';
-import { useContext } from 'react';
-import { useForm } from 'react-hook-form';
-import { zodResolver } from '@hookform/resolvers/zod';
-import * as z from 'zod';
-import { AuthContext } from '@/app/providers/AuthContext';
-import { toast } from 'sonner';
-import { Heart } from 'lucide-react';
-import { Button } from '@/components/ui/Button';
-import { Input } from '@/components/ui/Input';
-import { Card, CardContent } from '@/components/ui/Card';
+import { useState, type ReactNode } from 'react'
+import { useForm, type UseFormRegisterReturn } from 'react-hook-form'
+import { zodResolver } from '@hookform/resolvers/zod'
+import { Link, useNavigate } from 'react-router-dom'
+import { Eye, EyeOff, LogIn } from 'lucide-react'
+import { z } from 'zod'
+import { useAuth } from '@/shared/hooks/useAuth'
+import { cn } from '@/lib/utils'
+
+// =============================================================================
+// LoginPage — Autenticacao com Supabase Auth
+// =============================================================================
+//
+// Todos os hooks sao chamados incondicionalmente: o acesso ao contexto usa
+// `useAuth()`, que falha rapido fora do AuthProvider em vez de exigir um
+// retorno antecipado antes do useForm (violacao das regras de hooks).
+// =============================================================================
 
 const loginSchema = z.object({
-  email: z.string().email('E-mail inválido'),
-  password: z.string().min(6, 'A senha deve ter pelo menos 6 caracteres'),
-});
+  email: z
+    .string()
+    .min(1, 'E-mail obrigatorio')
+    .email('Digite um e-mail valido'),
+  password: z
+    .string()
+    .min(1, 'Senha obrigatoria')
+    .min(6, 'Senha deve ter no minimo 6 caracteres'),
+})
 
-type LoginFormValues = z.infer<typeof loginSchema>;
+type LoginFormData = z.infer<typeof loginSchema>
+
+function mapSupabaseError(message: string): string {
+  const lower = message.toLowerCase()
+  if (lower.includes('invalid login credentials')) {
+    return 'E-mail ou senha incorretos.'
+  }
+  if (lower.includes('email not confirmed')) {
+    return 'Confirme seu e-mail antes de entrar. Verifique sua caixa de entrada.'
+  }
+  if (lower.includes('too many requests') || lower.includes('rate limit')) {
+    return 'Muitas tentativas. Aguarde alguns minutos e tente novamente.'
+  }
+  if (lower.includes('network') || lower.includes('fetch')) {
+    return 'Erro de conexao. Verifique sua internet e tente novamente.'
+  }
+  return message
+}
+
+interface InputFieldProps {
+  id:           string
+  label:        string
+  type:         string
+  placeholder:  string
+  autoComplete: string
+  error?:       string
+  disabled?:    boolean
+  rightSlot?:   ReactNode
+  registration: UseFormRegisterReturn
+}
+
+function InputField({
+  id,
+  label,
+  type,
+  placeholder,
+  autoComplete,
+  error,
+  disabled,
+  rightSlot,
+  registration,
+}: InputFieldProps) {
+  return (
+    <div className="space-y-1.5">
+      <label htmlFor={id} className="block text-sm font-medium text-foreground">
+        {label}
+      </label>
+      <div className="relative">
+        <input
+          id={id}
+          type={type}
+          placeholder={placeholder}
+          autoComplete={autoComplete}
+          disabled={disabled}
+          aria-invalid={error ? 'true' : 'false'}
+          aria-describedby={error ? `${id}-error` : undefined}
+          className={cn(
+            'w-full rounded-md border bg-background px-3 py-2.5 text-sm',
+            'placeholder:text-muted-foreground',
+            'focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-1',
+            'disabled:cursor-not-allowed disabled:opacity-50',
+            'transition-colors duration-150',
+            error
+              ? 'border-destructive focus:ring-destructive'
+              : 'border-input hover:border-ring',
+            rightSlot ? 'pr-10' : '',
+          )}
+          {...registration}
+        />
+        {rightSlot && (
+          <div className="absolute inset-y-0 right-0 flex items-center pr-3">
+            {rightSlot}
+          </div>
+        )}
+      </div>
+      {error && (
+        <p id={`${id}-error`} role="alert" className="text-xs text-destructive">
+          {error}
+        </p>
+      )}
+    </div>
+  )
+}
 
 export function LoginPage() {
-  const navigate = useNavigate();
-  const auth = useContext(AuthContext);
+  const { signIn } = useAuth()
+  const navigate   = useNavigate()
 
-  if (!auth) {
-    return (
-      <div className="min-h-screen flex items-center justify-center bg-brand-background p-6">
-        <div className="text-status-error">Erro: AuthContext não encontrado. Verifique o AuthProvider.</div>
-      </div>
-    );
-  }
-
-  const { signIn } = auth;
+  const [showPassword,  setShowPassword]  = useState(false)
+  const [authError,     setAuthError]     = useState<string | null>(null)
+  const [isSubmitting,  setIsSubmitting]  = useState(false)
 
   const {
     register,
     handleSubmit,
     formState: { errors },
-  } = useForm<LoginFormValues>({
-    resolver: zodResolver(loginSchema),
-  });
+  } = useForm<LoginFormData>({
+    resolver:      zodResolver(loginSchema),
+    defaultValues: { email: '', password: '' },
+  })
 
-  const onSubmit = async (data: LoginFormValues) => {
+  const onSubmit = async (data: LoginFormData) => {
+    setAuthError(null)
+    setIsSubmitting(true)
+
     try {
-      await signIn(data.email, data.password);
-      toast.success('Login realizado com sucesso!');
-      navigate('/dashboard');
-    } catch (error: any) {
-      console.error('Login error:', error);
-      toast.error(error.message || 'Ocorreu um erro ao tentar fazer login.');
+      await signIn(data.email, data.password)
+      navigate('/dashboard', { replace: true })
+    } catch (error) {
+      const message =
+        error instanceof Error ? error.message : 'Erro desconhecido.'
+      setAuthError(mapSupabaseError(message))
+    } finally {
+      setIsSubmitting(false)
     }
-  };
+  }
 
   return (
-    <div className="min-h-screen flex flex-col items-center justify-center bg-brand-background p-6 font-sans">
-      {/* Brand Header */}
-      <div className="flex flex-col items-center mb-10 space-y-3">
-        <div className="flex h-12 w-12 items-center justify-center rounded-md bg-brand-navy shadow-premium mb-2">
-          <Heart className="h-6 w-6 text-white" />
-        </div>
-        <div className="text-center">
-          <h2 className="text-xl font-semibold text-brand-navy tracking-tight">Poltronas Med</h2>
-          <p className="text-[10px] text-brand-slate uppercase tracking-widest font-medium">Luxury Medical SaaS</p>
-        </div>
-      </div>
-
-      <Card className="w-full max-w-md border-slate-200 shadow-premium-lg">
-        <CardContent className="p-8 pt-6">
-          <div className="text-center mb-8 space-y-2">
-            <h1 className="text-2xl font-semibold text-brand-navy tracking-tight">Bem-vindo de volta</h1>
-            <p className="text-sm text-brand-slate">Entre com suas credenciais para acessar o sistema.</p>
+    <div className="min-h-screen flex items-center justify-center bg-background px-4">
+      <div className="w-full max-w-md">
+        <div className="text-center mb-8">
+          <div className="inline-flex items-center justify-center h-14 w-14 rounded-2xl bg-primary mb-4">
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              className="h-7 w-7 text-primary-foreground"
+              aria-hidden="true"
+            >
+              <path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z" />
+            </svg>
           </div>
-
-          <form onSubmit={handleSubmit(onSubmit)} className="space-y-6">
-            <div className="space-y-2">
-              <label className="text-xs font-medium text-brand-slate uppercase tracking-wider">
-                E-mail
-              </label>
-              <Input 
-                {...register('email')}
-                type="email" 
-                placeholder="nome@empresa.com"
-                className={errors.email ? 'border-status-error focus-visible:ring-status-error/20' : ''}
-              />
-              {errors.email && <p className="text-[11px] text-status-error font-medium">{errors.email.message}</p>}
-            </div>
-
-            <div className="space-y-2">
-              <div className="flex justify-between items-center">
-                <label className="text-xs font-medium text-brand-slate uppercase tracking-wider">
-                  Senha
-                </label>
-                <a href="#" className="text-[11px] text-brand-blue hover:underline font-medium">Esqueceu a senha?</a>
-              </div>
-              <Input 
-                {...register('password')}
-                type="password" 
-                placeholder="••••••••"
-                className={errors.password ? 'border-status-error focus-visible:ring-status-error/20' : ''}
-              />
-              {errors.password && <p className="text-[11px] text-status-error font-medium">{errors.password.message}</p>}
-            </div>
-
-            <Button type="submit" variant="primary" className="w-full py-6 text-sm">
-              Entrar no Sistema
-            </Button>
-          </form>
-
-          <div className="mt-8 pt-6 border-t border-slate-100 text-center">
-            <p className="text-sm text-brand-slate">
-              Não tem uma conta?{' '}
-              <Link to="/register" className="text-brand-blue font-semibold hover:text-brand-navy transition-colors">
-                Cadastre-se agora
-              </Link>
+          <h1 className="text-2xl font-semibold tracking-tight text-foreground">
+            Poltronas Med
+          </h1>
+          <p className="text-sm text-muted-foreground mt-1">
+            Sistema de Locacao Pos-Cirurgica
+          </p>
+        </div>
+        <div className="rounded-xl border bg-card shadow-sm p-8">
+          <div className="mb-6">
+            <h2 className="text-lg font-semibold text-card-foreground">
+              Entrar na sua conta
+            </h2>
+            <p className="text-sm text-muted-foreground mt-0.5">
+              Use suas credenciais de acesso
             </p>
           </div>
-        </CardContent>
-      </Card>
+          {authError && (
+            <div
+              role="alert"
+              className="flex items-start gap-3 rounded-lg border border-destructive/30 bg-destructive/10 px-4 py-3 mb-5"
+            >
+              <svg
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                className="h-4 w-4 text-destructive mt-0.5 shrink-0"
+                aria-hidden="true"
+              >
+                <circle cx="12" cy="12" r="10" />
+                <line x1="12" y1="8" x2="12" y2="12" />
+                <line x1="12" y1="16" x2="12.01" y2="16" />
+              </svg>
+              <p className="text-sm text-destructive">{authError}</p>
+            </div>
+          )}
+          <form
+            onSubmit={(e) => { void handleSubmit(onSubmit)(e) }}
+            noValidate
+            className="space-y-5"
+          >
+            <InputField
+              id="email"
+              label="E-mail"
+              type="email"
+              placeholder="seu@email.com"
+              autoComplete="email"
+              error={errors.email?.message}
+              disabled={isSubmitting}
+              registration={register('email')}
+            />
+            <InputField
+              id="password"
+              label="Senha"
+              type={showPassword ? 'text' : 'password'}
+              placeholder="••••••••"
+              autoComplete="current-password"
+              error={errors.password?.message}
+              disabled={isSubmitting}
+              registration={register('password')}
+              rightSlot={
+                <button
+                  type="button"
+                  onClick={() => setShowPassword((v) => !v)}
+                  className="text-muted-foreground hover:text-foreground transition-colors"
+                  aria-label={showPassword ? 'Ocultar senha' : 'Mostrar senha'}
+                  tabIndex={-1}
+                >
+                  {showPassword ? (
+                    <EyeOff className="h-4 w-4" aria-hidden />
+                  ) : (
+                    <Eye className="h-4 w-4" aria-hidden />
+                  )}
+                </button>
+              }
+            />
+            <button
+              type="submit"
+              disabled={isSubmitting}
+              className={cn(
+                'w-full flex items-center justify-center gap-2',
+                'rounded-md bg-primary px-4 py-2.5',
+                'text-sm font-medium text-primary-foreground',
+                'hover:bg-primary/90 focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2',
+                'disabled:cursor-not-allowed disabled:opacity-60',
+                'transition-all duration-150',
+              )}
+            >
+              {isSubmitting ? (
+                <>
+                  <div className="h-4 w-4 animate-spin rounded-full border-2 border-primary-foreground border-t-transparent" />
+                  <span>Entrando...</span>
+                </>
+              ) : (
+                <>
+                  <LogIn className="h-4 w-4" aria-hidden />
+                  <span>Entrar</span>
+                </>
+              )}
+            </button>
+          </form>
+        </div>
+        <p className="text-center text-xs text-muted-foreground mt-6">
+          Nao tem uma conta?{' '}
+          <Link to="/register" className="text-primary font-semibold hover:underline">
+            Cadastre-se agora
+          </Link>
+        </p>
+      </div>
     </div>
-  );
+  )
 }
