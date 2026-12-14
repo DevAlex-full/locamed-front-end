@@ -14,6 +14,12 @@ import {
 // `amount` e enviado como string decimal ("250.00"), nunca como number.
 // A atualizacao de status envia SOMENTE `status`: o backend define `paid_at`
 // no servidor e rejeita corpo com campos extras (schema estrito).
+//
+// `issueFinancialCharge` emite a cobranca no Asaas via
+// POST /financial/:id/charge. A resposta e a propria transacao, ja com
+// `asaas_id`/`asaas_link` preenchidos. A rota e idempotente no backend: uma
+// transacao que ja tem `asaas_id` retorna o lancamento atual, sem duplicar a
+// cobranca no provedor.
 // =============================================================================
 
 export async function getFinancialTransactions(
@@ -48,6 +54,13 @@ export async function updateFinancialTransactionStatus(
   const { data } = await api.patch<ApiSuccess<FinancialTransaction>>(
     `/financial/${id}/status`,
     { status },
+  )
+  return data.data
+}
+
+export async function issueFinancialCharge(id: string): Promise<FinancialTransaction> {
+  const { data } = await api.post<ApiSuccess<FinancialTransaction>>(
+    `/financial/${id}/charge`,
   )
   return data.data
 }

@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react'
 import {
-  Plus, Search, Clock, ChevronLeft, ChevronRight, Loader2, X
+  Plus, Search, Clock, ChevronLeft, ChevronRight, Loader2, X, CreditCard, ExternalLink
 } from 'lucide-react'
 import { useFinancial } from '../hooks/useFinancial'
 import {
@@ -194,7 +194,7 @@ function TransactionModal({ open, onClose }: { open: boolean; onClose: () => voi
 }
 
 export function FinancialPage() {
-  const { useList, updateStatusMutation } = useFinancial()
+  const { useList, updateStatusMutation, issueChargeMutation } = useFinancial()
   const [filters, setFilters] = useState<FinancialTransactionFilters>({})
   const [page, setPage] = useState(1)
   const [isModalOpen, setIsModalOpen] = useState(false)
@@ -208,6 +208,17 @@ export function FinancialPage() {
     try {
       await updateStatusMutation.mutateAsync({ id, status: 'paid' })
       toast.success('Transação marcada como paga')
+    } catch (err) {
+      toast.error(getApiErrorMessage(err))
+    }
+  }
+
+  // Emissao da cobranca no Asaas (POST /financial/:id/charge). O backend
+  // reutiliza o `asaas_id` existente e nunca duplica a cobranca no provedor.
+  const handleIssueCharge = async (id: string) => {
+    try {
+      await issueChargeMutation.mutateAsync(id)
+      toast.success('Cobrança emitida no Asaas')
     } catch (err) {
       toast.error(getApiErrorMessage(err))
     }
@@ -344,17 +355,40 @@ export function FinancialPage() {
                   <TableCell className="text-slate-600">{format(new Date(tx.due_date), 'dd/MM/yyyy')}</TableCell>
                   <TableCell>{getStatusBadge(tx.status)}</TableCell>
                   <TableCell className="text-right">
-                    {tx.status === 'pending' && (
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => void handleMarkAsPaid(tx.id)}
-                        disabled={updateStatusMutation.isPending}
-                        className="h-8 px-3 text-xs font-medium hover:text-green-600 hover:bg-green-50"
-                      >
-                        Marcar Pago
-                      </Button>
-                    )}
+                    <div className="flex items-center justify-end gap-1">
+                      {tx.asaas_link && (
+                        <a
+                          href={tx.asaas_link}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex h-8 items-center gap-1.5 rounded-sm px-3 text-xs font-medium text-brand-blue transition-colors hover:bg-brand-blue/10"
+                        >
+                          Abrir cobrança <ExternalLink className="h-3.5 w-3.5" />
+                        </a>
+                      )}
+                      {tx.type === 'charge' && tx.status === 'pending' && !tx.asaas_id && (
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => void handleIssueCharge(tx.id)}
+                          disabled={issueChargeMutation.isPending}
+                          className="h-8 px-3 text-xs font-medium hover:text-brand-blue hover:bg-brand-blue/10"
+                        >
+                          <CreditCard className="h-3.5 w-3.5 mr-1.5" /> Emitir Cobrança
+                        </Button>
+                      )}
+                      {tx.status === 'pending' && (
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => void handleMarkAsPaid(tx.id)}
+                          disabled={updateStatusMutation.isPending}
+                          className="h-8 px-3 text-xs font-medium hover:text-green-600 hover:bg-green-50"
+                        >
+                          Marcar Pago
+                        </Button>
+                      )}
+                    </div>
                   </TableCell>
                 </TableRow>
               ))}

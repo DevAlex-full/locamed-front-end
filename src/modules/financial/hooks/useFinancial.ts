@@ -2,6 +2,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import {
   createFinancialTransaction,
   getFinancialTransactions,
+  issueFinancialCharge,
   updateFinancialTransactionStatus,
 } from '../api/financial'
 import {
@@ -41,9 +42,17 @@ export function useFinancial() {
     },
   })
 
+  const issueChargeMutation = useMutation({
+    mutationFn: (id: string) => issueFinancialCharge(id),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: financialKeys.all })
+    },
+  })
+
   return {
     useList,
     createMutation,
     updateStatusMutation,
+    issueChargeMutation,
   }
 }
