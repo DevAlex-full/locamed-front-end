@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react'
 import { useForm, type UseFormRegisterReturn } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link } from 'react-router-dom'
 import { Eye, EyeOff, LogIn } from 'lucide-react'
 import { z } from 'zod'
 import { useAuth } from '@/shared/hooks/useAuth'
@@ -113,7 +113,6 @@ function InputField({
 
 export function LoginPage() {
   const { signIn } = useAuth()
-  const navigate   = useNavigate()
 
   const [showPassword,  setShowPassword]  = useState(false)
   const [authError,     setAuthError]     = useState<string | null>(null)
@@ -133,8 +132,8 @@ export function LoginPage() {
     setIsSubmitting(true)
 
     try {
+      // PublicRoute reage a sessao, aguarda GET /me e escolhe a home do papel.
       await signIn(data.email, data.password)
-      navigate('/dashboard', { replace: true })
     } catch (error) {
       const message =
         error instanceof Error ? error.message : 'Erro desconhecido.'
@@ -263,6 +262,11 @@ export function LoginPage() {
               )}
             </button>
           </form>
+          <p className="mt-4 text-center text-sm text-muted-foreground">
+            <Link to="/forgot-password" className="text-primary font-medium hover:underline">
+              Esqueci minha senha
+            </Link>
+          </p>
         </div>
         <p className="text-center text-xs text-muted-foreground mt-6">
           Nao tem uma conta?{' '}

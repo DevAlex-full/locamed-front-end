@@ -20,7 +20,6 @@ export function PartnerPage() {
     type: 'medical' as PartnerType,
     specialty: '',
     referral_code: '',
-    commission_rate: 10,
     active: true,
   })
 
@@ -35,7 +34,6 @@ export function PartnerPage() {
         type: formData.type,
         ...(formData.specialty ? { specialty: formData.specialty } : {}),
         referral_code: formData.referral_code,
-        commission_rate: formData.commission_rate,
         active: formData.active,
       })
       toast.success('Parceiro cadastrado com sucesso')
@@ -45,7 +43,6 @@ export function PartnerPage() {
         type: 'medical',
         specialty: '',
         referral_code: '',
-        commission_rate: 10,
         active: true,
       })
     } catch (err) {
@@ -163,49 +160,43 @@ export function PartnerPage() {
             <h2 className="text-xl font-bold">Novo Parceiro</h2>
             <div className="space-y-3">
               <div>
-                <label className="text-xs font-medium">Nome</label>
+                <label htmlFor="partner-name" className="text-xs font-medium">Nome</label>
                 <input
+                  id="partner-name"
                   className="w-full rounded-md border px-3 py-2 text-sm"
                   value={formData.name}
                   onChange={e => setFormData({...formData, name: e.target.value})}
                 />
               </div>
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <label className="text-xs font-medium">Tipo</label>
-                  <select
-                    className="w-full rounded-md border px-3 py-2 text-sm"
-                    value={formData.type}
-                    onChange={e => setFormData({...formData, type: e.target.value as PartnerType})}
-                  >
-                    {PARTNER_TYPES.map(type => (
-                      <option key={type} value={type}>{PARTNER_TYPE_LABEL[type]}</option>
-                    ))}
-                  </select>
-                </div>
-                <div>
-                  <label className="text-xs font-medium">Comissão (%)</label>
-                  <input
-                    type="number"
-                    min={0}
-                    max={100}
-                    className="w-full rounded-md border px-3 py-2 text-sm"
-                    value={formData.commission_rate}
-                    onChange={e => setFormData({...formData, commission_rate: Number(e.target.value)})}
-                  />
-                </div>
+              <div>
+                <label htmlFor="partner-type" className="text-xs font-medium">Tipo</label>
+                <select
+                  id="partner-type"
+                  className="w-full rounded-md border px-3 py-2 text-sm"
+                  value={formData.type}
+                  onChange={e => setFormData({...formData, type: e.target.value as PartnerType})}
+                >
+                  {PARTNER_TYPES.map(type => (
+                    <option key={type} value={type}>{PARTNER_TYPE_LABEL[type]}</option>
+                  ))}
+                </select>
+                <p className="mt-2 text-xs text-muted-foreground">
+                  A comissao inicial de 10% e definida pelo servidor.
+                </p>
               </div>
               <div>
-                <label className="text-xs font-medium">Código de Indicação</label>
+                <label htmlFor="partner-referral-code" className="text-xs font-medium">Código de Indicação</label>
                 <input
+                  id="partner-referral-code"
                   className="w-full rounded-md border px-3 py-2 text-sm"
                   value={formData.referral_code}
                   onChange={e => setFormData({...formData, referral_code: e.target.value})}
                 />
               </div>
               <div>
-                <label className="text-xs font-medium">Especialidade</label>
+                <label htmlFor="partner-specialty" className="text-xs font-medium">Especialidade</label>
                 <input
+                  id="partner-specialty"
                   className="w-full rounded-md border px-3 py-2 text-sm"
                   value={formData.specialty}
                   onChange={e => setFormData({...formData, specialty: e.target.value})}

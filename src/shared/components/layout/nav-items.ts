@@ -15,7 +15,8 @@ import {
   Ban,
   Settings,
 } from 'lucide-react'
-import { UserRoles, type UserRole } from '@/shared/types'
+import { rolesForPath } from '@/shared/auth/route-roles'
+import { type UserRole } from '@/shared/types'
 
 type IconComponent = typeof LayoutDashboard
 
@@ -32,109 +33,51 @@ export interface NavGroup {
   items:  NavItem[]
 }
 
+function navItem(
+  label: string,
+  path: string,
+  icon: IconComponent,
+  disabled = false,
+): NavItem {
+  return { label, path, icon, allowedRoles: rolesForPath(path), disabled }
+}
+
+// O menu nao mantem uma segunda lista de papeis: router e sidebar compartilham
+// ROUTE_ROLES, evitando que um item fique visivel para uma rota proibida.
 export const navGroups: NavGroup[] = [
   {
     items: [
-      {
-        label: 'Dashboard',
-        path:  '/dashboard',
-        icon:  LayoutDashboard,
-      },
-      {
-        label:    'Agenda',
-        path:     '/schedule',
-        icon:     CalendarDays,
-        disabled: true,
-      },
-      {
-        label: 'Reservas',
-        path:  '/reservations',
-        icon:  Calendar,
-      },
-      {
-        label: 'Bloqueios',
-        path:  '/chair-blocks',
-        icon:  Ban,
-      },
-      {
-        label: 'Entregas',
-        path:  '/deliveries',
-        icon:  Truck,
-      },
+      navItem('Dashboard', '/dashboard', LayoutDashboard),
+      navItem('Agenda', '/schedule', CalendarDays, true),
+      navItem('Reservas', '/reservations', Calendar),
+      navItem('Bloqueios', '/chair-blocks', Ban),
+      navItem('Entregas', '/deliveries', Truck),
     ],
   },
   {
     label: 'Operacional',
     items: [
-      {
-        label: 'Poltronas',
-        path:  '/chairs',
-        icon:  Armchair,
-      },
-      {
-        label: 'Clientes',
-        path:  '/clients',
-        icon:  Users,
-      },
+      navItem('Poltronas', '/chairs', Armchair),
+      navItem('Clientes', '/clients', Users),
     ],
   },
   {
     label: 'Gestao',
     items: [
-      {
-        label:    'Financeiro',
-        path:     '/financial',
-        icon:     DollarSign,
-      },
-      {
-        label:    'Disponibilidade',
-        path:     '/availability',
-        icon:     Calendar,
-      },
-      {
-        label:    'Parceiros',
-        path:     '/partners',
-        icon:     Handshake,
-      },
-      {
-        label:    'Comissões',
-        path:     '/commissions',
-        icon:     TrendingUp,
-      },
-      {
-        label:    'Contratos',
-        path:     '/contracts',
-        icon:     FileText,
-      },
+      navItem('Financeiro', '/financial', DollarSign),
+      navItem('Disponibilidade', '/availability', Calendar),
+      navItem('Parceiros', '/partners', Handshake),
+      navItem('Comissões', '/commissions', TrendingUp),
+      navItem('Contratos', '/contracts', FileText),
     ],
   },
   {
     label: 'Administracao',
     items: [
-      {
-        label:        'Usuarios',
-        path:         '/users',
-        icon:         UserCog,
-        allowedRoles: [UserRoles.ADMIN, UserRoles.SUPER_ADMIN],
-      },
-      {
-        label:        'Relatorios',
-        path:         '/reports',
-        icon:         BarChart3,
-        allowedRoles: [UserRoles.ADMIN, UserRoles.SUPER_ADMIN, UserRoles.OPERATOR],
-      },
-      {
-        label:        'Auditoria',
-        path:         '/audit',
-        icon:         ClipboardList,
-        allowedRoles: [UserRoles.ADMIN, UserRoles.SUPER_ADMIN],
-      },
-      {
-        label:        'Configuracoes',
-        path:         '/settings',
-        icon:         Settings,
-        allowedRoles: [UserRoles.ADMIN, UserRoles.SUPER_ADMIN],
-      },
+      navItem('Usuarios', '/users', UserCog),
+      navItem('Relatorios', '/reports', BarChart3),
+      navItem('Auditoria', '/audit', ClipboardList),
+      navItem('Configuracoes', '/settings', Settings),
     ],
   },
 ]

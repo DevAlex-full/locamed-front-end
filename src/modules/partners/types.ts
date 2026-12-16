@@ -36,11 +36,14 @@ export interface CreatePartnerData {
   type: PartnerType
   specialty?: string
   referral_code: string
-  commission_rate: number
   active?: boolean
 }
 
-export type UpdatePartnerData = Partial<CreatePartnerData>
+// A taxa nasce no servidor (10%). Somente o ajuste administrativo (PATCH) pode
+// altera-la; ela nao faz parte do contrato de criacao (AUD-BE-01).
+export type UpdatePartnerData = Partial<CreatePartnerData> & {
+  commission_rate?: number
+}
 
 export interface PartnerFilters {
   page?: number

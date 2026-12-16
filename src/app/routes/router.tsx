@@ -1,14 +1,17 @@
 import { Suspense, lazy, type ReactNode } from 'react';
-import { createBrowserRouter, Navigate } from 'react-router-dom';
+import { createBrowserRouter, Navigate, type RouteObject } from 'react-router-dom';
 
 import { LandingPage } from '@/pages/LandingPage';
 import { LoginPage } from '@/pages/LoginPage';
 import { RegisterPage } from '@/pages/RegisterPage';
+import { ForgotPasswordPage } from '@/pages/ForgotPasswordPage';
+import { ResetPasswordPage } from '@/pages/ResetPasswordPage';
 import { DashboardPage } from '@/modules/dashboard/pages/DashboardPage';
 import { ProtectedRoute } from './ProtectedRoute';
 import { PublicRoute } from './PublicRoute';
 import { AppLayout } from '@/shared/components/layout/AppLayout';
 import { PageLoader } from '@/shared/components/layout/PageLoader';
+import { rolesForPath } from '@/shared/auth/route-roles';
 
 const ReservationsPage = lazy(() => import('@/modules/reservations/pages/ReservationsPage').then(m => ({ default: m.ReservationsPage })));
 const DeliveriesPage = lazy(() => import('@/modules/deliveries/pages/DeliveriesPage').then(m => ({ default: m.DeliveriesPage })));
@@ -29,16 +32,22 @@ function lazyPage(node: ReactNode) {
   return <Suspense fallback={<PageLoader />}>{node}</Suspense>;
 }
 
+// Cada rota operacional recebe os mesmos papeis usados pelo menu. A sessao
+// continua sendo exigida pelo guard externo; este guard interno aplica o RBAC.
+function roleRoute(path: string, element: ReactNode): RouteObject {
+  return {
+    element: <ProtectedRoute allowedRoles={rolesForPath(path)} />,
+    children: [{ path, element }],
+  };
+}
+
 // =============================================================================
 // Router
 // =============================================================================
 //
-//   / , /login , /register  → publicas (login/register redirecionam quem ja
-//                             tem sessao para /dashboard)
-//   demais                  → ProtectedRoute + AppLayout (sidebar e header)
-//
-// Nenhuma rota operacional fica acessivel sem sessao: o guard redireciona para
-// /login antes de montar o layout.
+// Login e cadastro redirecionam quem ja tem sessao para a home do seu papel.
+// Recuperacao e redefinicao ficam fora de PublicRoute: o link do Supabase cria
+// uma sessao temporaria de recuperacao que precisa ser aceita nessas telas.
 // =============================================================================
 
 export const router = createBrowserRouter([
@@ -53,27 +62,29 @@ export const router = createBrowserRouter([
       { path: '/register', element: <RegisterPage /> },
     ],
   },
+  { path: '/forgot-password', element: <ForgotPasswordPage /> },
+  { path: '/reset-password', element: <ResetPasswordPage /> },
   {
     element: <ProtectedRoute />,
     children: [
       {
         element: <AppLayout />,
         children: [
-          { path: '/dashboard', element: <DashboardPage /> },
-          { path: '/reservations', element: lazyPage(<ReservationsPage />) },
-          { path: '/deliveries', element: lazyPage(<DeliveriesPage />) },
-          { path: '/chairs', element: lazyPage(<ChairsPage />) },
-          { path: '/chair-blocks', element: lazyPage(<ChairBlocksPage />) },
-          { path: '/clients', element: lazyPage(<ClientsPage />) },
-          { path: '/financial', element: lazyPage(<FinancialPage />) },
-          { path: '/availability', element: lazyPage(<AvailabilityPage />) },
-          { path: '/partners', element: lazyPage(<PartnerPage />) },
-          { path: '/commissions', element: lazyPage(<CommissionPage />) },
-          { path: '/contracts', element: lazyPage(<ContractsPage />) },
-          { path: '/reports', element: lazyPage(<ReportsPage />) },
-          { path: '/users', element: lazyPage(<UsersPage />) },
-          { path: '/audit', element: lazyPage(<AuditPage />) },
-          { path: '/settings', element: lazyPage(<SettingsPage />) },
+          roleRoute('/dashboard', <DashboardPage />),
+          roleRoute('/reservations', lazyPage(<ReservationsPage />)),
+          roleRoute('/deliveries', lazyPage(<DeliveriesPage />)),
+          roleRoute('/chairs', lazyPage(<ChairsPage />)),
+          roleRoute('/chair-blocks', lazyPage(<ChairBlocksPage />)),
+          roleRoute('/clients', lazyPage(<ClientsPage />)),
+          roleRoute('/financial', lazyPage(<FinancialPage />)),
+          roleRoute('/availability', lazyPage(<AvailabilityPage />)),
+          roleRoute('/partners', lazyPage(<PartnerPage />)),
+          roleRoute('/commissions', lazyPage(<CommissionPage />)),
+          roleRoute('/contracts', lazyPage(<ContractsPage />)),
+          roleRoute('/reports', lazyPage(<ReportsPage />)),
+          roleRoute('/users', lazyPage(<UsersPage />)),
+          roleRoute('/audit', lazyPage(<AuditPage />)),
+          roleRoute('/settings', lazyPage(<SettingsPage />)),
         ],
       },
     ],
